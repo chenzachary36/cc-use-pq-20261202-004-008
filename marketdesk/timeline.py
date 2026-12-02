@@ -10,7 +10,11 @@ MATERIAL_EVENTS = {
     "material_attached", "permission_granted", "permission_ended",
     "material_disclosed", "finding_entered", "review_returned",
 }
-EVENTS = MATERIAL_EVENTS | {"consultation_claimed", "case_closed", "case_reopened", "certificate_issued"}
+DISCLOSURE_EVENTS = {
+    "disclosure_requested", "disclosure_confirmed", "disclosure_attested", "disclosure_issued",
+}
+EVENTS = MATERIAL_EVENTS | DISCLOSURE_EVENTS | {
+    "consultation_claimed", "case_closed", "case_reopened", "certificate_issued"}
 
 
 def query_policy(db, who, row):

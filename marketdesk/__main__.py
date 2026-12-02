@@ -42,6 +42,8 @@ def options():
     check.add_argument("archive", type=Path)
     audit = commands.add_parser("verify-export", help="核对机构审计摘要的签章及来源")
     audit.add_argument("certificate", type=Path)
+    disclosure = commands.add_parser("verify-disclosure", help="核对居民披露核对说明的签章及来源")
+    disclosure.add_argument("certificate", type=Path)
     report = commands.add_parser("registry-report", help="复核机构账号与暂停影响")
     report.add_argument("report", choices=("staff", "outages"))
     report.add_argument("document", type=Path)
@@ -89,8 +91,13 @@ def execute(args):
         return desk.status(args.kind, args.code, args.decision == "enable")
     if command == "reset-password":
         return reset(desk, args.person)
-    if command in {"verify", "verify-export"}:
-        verifier = desk.verify if command == "verify" else desk.verify_export
+    if command in {"verify", "verify-export", "verify-disclosure"}:
+        if command == "verify":
+            verifier = desk.verify
+        elif command == "verify-export":
+            verifier = desk.verify_export
+        else:
+            verifier = desk.verify_disclosure
         return verifier(files.read_document(args.certificate))
     if command == "registry-report":
         return desk.registry_report(args.report, files.read_document(args.document))
@@ -111,7 +118,8 @@ def main(argv=None):
         result = execute(args)
         if result is not None:
             print(canonical(result))
-        if (args.operation in {"inspect", "inspect-archive"} and not result["ok"]) or (args.operation in {"verify", "verify-export"} and not result["valid"]):
+        if (args.operation in {"inspect", "inspect-archive"} and not result["ok"]) or (
+                args.operation in {"verify", "verify-export", "verify-disclosure"} and not result["valid"]):
             return 3
         return 0
     except Refusal as error:

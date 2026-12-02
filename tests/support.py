@@ -48,6 +48,8 @@ class Scenario(unittest.TestCase):
             ("neighbor-coordinator", "coordinator", "neighbor-stall"),
             ("neighbor-clerk", "stall", "neighbor-stall"),
             ("drawing-auditor", "auditor", "demo-drawing"),
+            ("safety-auditor", "auditor", "demo-safety"),
+            ("house-auditor", "auditor", "demo-registry"),
         ]
         for code, role, unit in members:
             people["people"].append({"code": code, "name": "合成经办人与居民", "role": role,

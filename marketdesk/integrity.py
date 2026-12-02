@@ -2,7 +2,7 @@
 
 import json
 
-from . import audit, certificates, consultations, identity, materials
+from . import audit, certificates, consultations, disclosure, identity, materials
 from .contracts import CHECKLISTS, HEX
 
 
@@ -78,6 +78,34 @@ def certificate_references(db, row, body):
     return categories == CHECKLISTS[body["topic"]]
 
 
+def scan_disclosure(db, key):
+    for row in db.execute("SELECT * FROM disclosure_statements ORDER BY seq"):
+        try:
+            body = json.loads(row["payload"])
+        except (ValueError, TypeError):
+            yield "disclosure_format", row["code"]
+            continue
+        if disclosure.sign(key, body) != row["signature"]:
+            yield "disclosure_signature", row["code"]
+        check = db.execute("SELECT * FROM disclosure_checks WHERE code=?", (row["check_code"],)).fetchone()
+        if check is None or check["state"] != "statement_issued":
+            yield "disclosure_check_state", row["code"]
+            continue
+        if (body["statement"] != row["code"] or body["check"] != check["code"]
+                or body["case"] != check["case_id"] or body["permission"]["permission"] != check["permission"]
+                or body["window"] != {"start": check["window_start"], "end": check["window_end"]}
+                or body["owner"] != check["owner"] or body["cutoff"] != row["cutoff"]):
+            yield "disclosure_scope", row["code"]
+        if row["supersedes"] is not None:
+            previous = db.execute(
+                "SELECT * FROM disclosure_statements WHERE code=?", (row["supersedes"],),
+            ).fetchone()
+            if previous is None or body.get("supersedes") != previous["code"] or "difference" not in body:
+                yield "disclosure_correction", row["code"]
+        if body["conclusion"] not in disclosure.CONCLUSIONS:
+            yield "disclosure_conclusion", row["code"]
+
+
 def inspect(db, key):
     chain = audit.inspect(db)
     physical = db.execute("PRAGMA integrity_check(1)").fetchone()[0] == "ok"
@@ -85,7 +113,7 @@ def inspect(db, key):
     failures = []
     checks = () if not physical or not references else (
         scan_cases(db, key), scan_card_updates(db), scan_versions(db),
-        scan_permits(db), scan_certificates(db, key),
+        scan_permits(db), scan_certificates(db, key), scan_disclosure(db, key),
     )
     for section in checks:
         for check, identifier in section:
@@ -95,7 +123,8 @@ def inspect(db, key):
         if len(failures) >= 40:
             break
     counts = {table: db.execute(f"SELECT count(*) FROM {table}").fetchone()[0] for table in
-              ("consultations", "cases", "permissions", "findings", "certificates")}
+              ("consultations", "cases", "permissions", "findings", "certificates",
+               "disclosure_checks", "disclosure_statements")}
     return {"ok": physical and references and chain["valid"] and not failures, "audit": chain,
             "database": physical, "references": references, "issues": failures, "counts": counts}
 

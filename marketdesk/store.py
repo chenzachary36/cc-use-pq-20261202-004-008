@@ -163,6 +163,48 @@ CREATE TABLE requests(
     recorded INTEGER NOT NULL,
     PRIMARY KEY(person,request)
 );
+CREATE TABLE disclosure_checks(
+    code TEXT PRIMARY KEY,
+    case_id TEXT NOT NULL REFERENCES cases(code),
+    owner TEXT NOT NULL REFERENCES people(code),
+    permission TEXT NOT NULL REFERENCES permissions(code),
+    window_start INTEGER NOT NULL,
+    window_end INTEGER NOT NULL,
+    scope_fingerprint TEXT NOT NULL,
+    state TEXT NOT NULL CHECK(state IN ('requested','coordinator_confirmed','attested','statement_issued')),
+    replaces TEXT REFERENCES disclosure_statements(code),
+    correction_reason TEXT,
+    created INTEGER NOT NULL,
+    changed INTEGER NOT NULL,
+    coordinator TEXT REFERENCES people(code),
+    office TEXT REFERENCES offices(code),
+    confirmed_at INTEGER,
+    authorization_snapshot TEXT,
+    auditor TEXT REFERENCES people(code),
+    auditor_office TEXT REFERENCES offices(code),
+    attested_at INTEGER,
+    audit_tail INTEGER,
+    attestation TEXT
+);
+CREATE INDEX disclosure_check_owner ON disclosure_checks(owner,code);
+CREATE INDEX disclosure_check_office ON disclosure_checks(office,state,code);
+CREATE INDEX disclosure_check_auditor ON disclosure_checks(auditor_office,state,code);
+CREATE TABLE disclosure_statements(
+    seq INTEGER PRIMARY KEY,
+    code TEXT NOT NULL UNIQUE,
+    check_code TEXT NOT NULL REFERENCES disclosure_checks(code),
+    owner TEXT NOT NULL REFERENCES people(code),
+    office TEXT NOT NULL REFERENCES offices(code),
+    version INTEGER NOT NULL,
+    supersedes TEXT REFERENCES disclosure_statements(code),
+    issuer TEXT NOT NULL REFERENCES people(code),
+    issued INTEGER NOT NULL,
+    cutoff INTEGER NOT NULL,
+    payload TEXT NOT NULL,
+    signature TEXT NOT NULL,
+    UNIQUE(check_code,version)
+);
+CREATE INDEX disclosure_statement_owner ON disclosure_statements(owner,seq);
 CREATE TRIGGER immutable_finding_update BEFORE UPDATE ON findings
 BEGIN SELECT RAISE(ABORT,'immutable'); END;
 CREATE TRIGGER immutable_finding_delete BEFORE DELETE ON findings
@@ -170,6 +212,10 @@ BEGIN SELECT RAISE(ABORT,'immutable'); END;
 CREATE TRIGGER immutable_certificate_update BEFORE UPDATE ON certificates
 BEGIN SELECT RAISE(ABORT,'immutable'); END;
 CREATE TRIGGER immutable_certificate_delete BEFORE DELETE ON certificates
+BEGIN SELECT RAISE(ABORT,'immutable'); END;
+CREATE TRIGGER immutable_disclosure_update BEFORE UPDATE ON disclosure_statements
+BEGIN SELECT RAISE(ABORT,'immutable'); END;
+CREATE TRIGGER immutable_disclosure_delete BEFORE DELETE ON disclosure_statements
 BEGIN SELECT RAISE(ABORT,'immutable'); END;
 CREATE TRIGGER immutable_audit_update BEFORE UPDATE ON audit
 BEGIN SELECT RAISE(ABORT,'immutable'); END;

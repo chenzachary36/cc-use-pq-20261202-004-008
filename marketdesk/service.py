@@ -4,7 +4,7 @@ from dataclasses import dataclass
 import json
 import time
 
-from . import audit, certificates, consultations, export, identity, integrity, materials, registry_report, review, timeline, views, workload
+from . import audit, certificates, consultations, disclosure, export, identity, integrity, materials, registry_report, review, timeline, views, workload
 from .contracts import canonical, fields, fingerprint, identifier, integer, refuse, stale, unauthenticated
 
 
@@ -50,6 +50,12 @@ ACTIONS = {
     "export-audit": Action(export.make, True, True, True),
     "coordinator-queue": Action(workload.queue, False),
     "reviews-due": Action(workload.due_soon, False),
+    "request-disclosure": Action(disclosure.request, True, True),
+    "confirm-disclosure": Action(disclosure.confirm, True, True),
+    "attest-disclosure": Action(disclosure.attest, True, True),
+    "issue-disclosure": Action(disclosure.issue, True, True, True),
+    "view-disclosure": Action(disclosure.view, False),
+    "list-disclosure": Action(disclosure.list_checks, False),
 }
 
 
@@ -165,6 +171,10 @@ class Desk:
     def verify_export(self, document):
         with self.store.transaction() as db:
             return export.verify(db, document, self.master)
+
+    def verify_disclosure(self, document):
+        with self.store.transaction() as db:
+            return disclosure.verify(db, document, self.master)
 
     def registry_report(self, name, request):
         operation = {"staff": registry_report.staff, "outages": registry_report.outages}.get(name)
